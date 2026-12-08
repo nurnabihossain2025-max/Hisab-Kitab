@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>লাভের খাতা</title>
+<meta name="claude:search" content="অর্ডার, মার্কেটিং খরচ ও নেট প্রফিট হিসাবের অ্যাপ। কাস্টমার অর্ডার যোগ করে স্ট্যাটাস বাছলে রেভিনিউ, খরচ, রিটার্ন লস ও লাভ দেখা যায়। Order and profit tracker.">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3f1;--card:#fff;--ink:#14231f;--mute:#5d6f69;--line:#cfdcd7;--brand:#0b6b50;--on:#fff;--bad:#b3261e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1816;--card:#18241f;--ink:#e7f0ec;--mute:#9db1a9;--line:#30433c;--brand:#5fd0a8;--on:#082018;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1816;--card:#18241f;--ink:#e7f0ec;--mute:#9db1a9;--line:#30433c;--brand:#5fd0a8;--on:#082018;--bad:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Hind Siliguri',sans-serif}
+main{max-width:560px;margin:auto;padding:16px}
+.hero{background:var(--brand);color:var(--on);border-radius:18px;padding:18px}
+.hero b{display:block;font-size:2.6rem;line-height:1.2}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 16px}
+.stats div,form,.order{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stats b{display:block;font-size:1.25rem}
+form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+h2,.wide{grid-column:1/-1;margin:0}
+h2{font-size:1.15rem}
+label{font-size:.85rem;color:var(--mute);min-width:0}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%}
+button{cursor:pointer}
+button.main{background:var(--brand);color:var(--on);font-weight:700}
+button:disabled{opacity:.5}
+.order{margin-top:8px;overflow-wrap:anywhere}
+.row{display:flex;gap:8px;margin-top:8px}
+.row select{flex:2}.row button{flex:1}
+.bad{color:var(--bad)}
+small{color:var(--mute)}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+</head>
+<body>
+<main>
+<header style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+<svg width="52" height="52" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#0b6b50"/><rect x="13" y="11" width="38" height="42" rx="5" fill="#fff"/><path d="M21 11V53" stroke="#c0392b" stroke-width="3"/><path d="M26 42L33 33L38 37L46 23M39 22H46V30" fill="none" stroke="#0b6b50" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<h1 style="margin:0;font-size:1.7rem">লাভের খাতা</h1>
+</header>
+<label>মাস বাছুন<select id="month"><option value="">সব সময়</option></select></label>
+<section class="hero">নেট প্রফিট<b id="net">৳0</b></section>
+<section class="stats" id="stats"></section>
+<section class="order" style="margin:0 0 16px"><h2>দিন অনুযায়ী অর্ডার</h2><small id="ratio"></small><div id="chart"></div></section>
+<form id="f">
+<h2 id="ft">নতুন অর্ডার</h2>
+<label>কাস্টমারের নাম<input name="name" required></label>
+<label>মোবাইল নম্বর<input name="phone" type="tel" required></label>
+<label class="wide">ঠিকানা<input name="address" required></label>
+<label>এলাকা<select name="area"><option value="in">ঢাকার ভেতরে</option><option value="out">ঢাকার বাইরে</option></select></label>
+<label>স্ট্যাটাস<select name="status"><option>Confirm</option><option>Delivered</option><option>Pending Return</option></select></label>
+<label>প্রোডাক্ট<input name="product" required></label>
+<label>পরিমাণ<input name="qty" type="number" min="1" value="1" required></label>
+<label>বিক্রয় দাম (প্রতিটি)<input name="price" type="number" min="0" step="any" required></label>
+<label>কেনা দাম (প্রতিটি)<input name="buy" type="number" min="0" step="any" required></label>
+<label>ডেলিভারি খরচ<input name="ship" type="number" min="0" step="any" value="0"></label>
+<label>প্যাকেজিং খরচ<input name="pack" type="number" min="0" step="any" value="0"></label>
+<div class="wide" id="preview"></div>
+<button class="wide main" id="save" disabled>অর্ডার সেভ করুন</button>
+<button class="wide" type="button" id="cancel" hidden>বাতিল</button>
+<small class="wide" id="msg">ডাটা লোড হচ্ছে…</small>
+</form>
+<form id="xf" style="margin-top:16px">
+<h2>মার্কেটিং ও অন্যান্য খরচ</h2>
+<label>খরচের ধরন<select name="type"><option>মার্কেটিং</option><option>অন্যান্য</option></select></label>
+<label>মোট টাকা<input name="amount" type="number" min="1" step="any" required></label>
+<label class="wide">নোট (ঐচ্ছিক)<input name="note"></label>
+<button class="wide main" id="xsave" disabled>খরচ যোগ করুন</button>
+<div class="wide" id="xlist"></div>
+</form>
+<h2 style="margin-top:16px">অর্ডার তালিকা</h2>
+<input id="q" placeholder="নাম বা নম্বর দিয়ে খুঁজুন">
+<div id="list"></div>
+<h2 style="margin-top:16px">হিস্টোরি (তারিখ অনুযায়ী)</h2>
+<div id="history"></div>
+<button type="button" id="dl" style="margin:16px 0 8px" hidden>Excel / Google Sheet ফাইল (CSV) ডাউনলোড</button>
+<small id="dlmsg"></small>
+</main>
+<script>
+const $=id=>document.getElementById(id),f=$('f');
+const tk=n=>(n<0?'-':'')+'৳'+Math.abs(Math.round(n*100)/100).toLocaleString('en-IN');
+const sales=o=>o.price*o.qty,cost=o=>o.buy*o.qty+ +o.ship+ +o.pack,loss=o=>o.area==='in'?60:120;
+let orders=[],edit=null,store=null;
+const parts={},month=at=>new Date(at).toISOString().slice(0,7),ref=o=>store.collection('m/'+month(o.at)+'/e').doc(o.id);
+function watch(m){if(m in parts)return;parts[m]=[];
+ store.collection('m/'+m+'/e').onSnapshot(s=>{parts[m]=s.docs.map(d=>({...d.data()}));orders=Object.values(parts).flat();ready('');render()},()=>$('msg').textContent='ডাটা লোড হয়নি। অ্যাক্সেস ঠিক আছে কিনা দেখে পেজটি আবার খুলুন।')}
+function watchAll(){for(let d=new Date(Date.UTC(2026,11,1));month(d)<=month(Date.now());d.setUTCMonth(d.getUTCMonth()+1))watch(month(d))}
+let view=[],summary=[];
+const lm=at=>new Date(at).toLocaleDateString('en-CA').slice(0,7);
+function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
+function render(){
+ let rev=0,exp=0,ret=0,c={Confirm:0,Delivered:0,'Pending Return':0};
+ const sel=$('month').value,months=[...new Set([...orders.map(o=>lm(o.at)),...(sel?[sel]:[])])].sort().reverse();
+ $('month').replaceChildren(new Option('সব সময়',''),...months.map(m=>new Option(new Date(m+'-15').toLocaleDateString('bn-BD',{month:'long',year:'numeric'}),m)));
+ $('month').value=sel;
+ view=sel?orders.filter(o=>lm(o.at)===sel):orders;
+ const list=view.filter(o=>o.kind!=='exp'),xs=view.filter(o=>o.kind==='exp').sort((a,b)=>b.at-a.at);
+ const sum=t=>xs.filter(x=>x.type===t).reduce((s,x)=>s+x.amount,0),mk=sum('মার্কেটিং'),ot=sum('অন্যান্য');
+ $('xlist').replaceChildren(...xs.map(o=>{const r=el('div','','row'),x=el('button','মুছুন');x.type='button';x.style.width='auto';
+  x.onclick=()=>{if(x.dataset.sure)remove(o);else{x.dataset.sure=1;x.textContent='নিশ্চিত?';x.className='bad'}};
+  const t=el('span',o.type+' '+tk(o.amount)+' '+o.note);t.style.cssText='flex:1;min-width:0;overflow-wrap:anywhere';r.append(t,x);return r}));
+ for(const o of list){c[o.status]++;if(o.status==='Delivered'){rev+=sales(o);exp+=cost(o)}if(o.status==='Pending Return')ret+=loss(o)}
+ $('net').textContent=tk(rev-exp-ret-mk-ot);
+ summary=[['নেট প্রফিট',rev-exp-ret-mk-ot],['রেভিনিউ',rev],['ডেলিভার্ড অর্ডারের খরচ',exp],['রিটার্ন লস',ret],['মার্কেটিং খরচ',mk],['অন্যান্য খরচ',ot]];
+ $('stats').replaceChildren(...[['রেভিনিউ (মোট বিক্রি)',tk(rev)],['ডেলিভার্ড অর্ডারের খরচ',tk(exp)],['রিটার্ন লস',tk(ret)],['মার্কেটিং খরচ',tk(mk)],['অন্যান্য খরচ',tk(ot)],['মোট খরচ + লস',tk(exp+ret+mk+ot)],['Confirm',c.Confirm],['Delivered',c.Delivered],['Pending Return',c['Pending Return']],['মোট অর্ডার',list.length]].map(([a,b])=>{const d=el('div',a);d.append(el('b',b));return d}));
+ chart(list);
+ const days=new Map();
+ for(const o of [...view].sort((a,b)=>b.at-a.at)){const k=new Date(o.at).toLocaleDateString('bn-BD',{day:'numeric',month:'long',year:'numeric'});if(!days.has(k))days.set(k,[]);days.get(k).push(o)}
+ const open=new Set([...$('history').querySelectorAll('details[open]')].map(d=>d.dataset.day));
+ $('history').replaceChildren(...[...days].map(([day,items])=>{
+  const d=el('details','','order');d.dataset.day=day;d.open=open.has(day);
+  const spent=items.filter(o=>o.kind==='exp').reduce((s,o)=>s+o.amount,0);
+  d.append(el('summary',day+': অর্ডার '+items.filter(o=>o.kind!=='exp').length+'টি, মার্কেটিং/অন্যান্য খরচ '+tk(spent)));
+  for(const o of items){const t=new Date(o.at).toLocaleTimeString('bn-BD',{hour:'numeric',minute:'2-digit'});
+   d.append(el('div',t+', '+(o.kind==='exp'?'খরচ: '+o.type+' '+tk(o.amount)+' '+o.note:'অর্ডার: '+o.name+', '+o.product+' × '+o.qty+', '+tk(sales(o))+' ('+o.status+')'),'row'))}
+  return d}));
+ if(!days.size)$('history').append(el('p','এখনো কোনো হিস্টোরি নেই।'));
+ const q=$('q').value.toLowerCase();
+ const shown=list.filter(o=>(o.name+o.phone).toLowerCase().includes(q)).sort((a,b)=>b.at-a.at);
+ $('list').replaceChildren(...shown.map(o=>{
+  const d=el('div','','order');
+  const p=o.status==='Delivered'?sales(o)-cost(o):o.status==='Pending Return'?-loss(o):0;
+  d.append(el('strong',o.name+' ('+o.phone+')'),el('div',o.address),el('div',o.product+' × '+o.qty),el('small','বিক্রি '+tk(sales(o))+', খরচ '+tk(cost(o))),el('div',o.status==='Confirm'?'সম্ভাব্য লাভ '+tk(sales(o)-cost(o)):'লাভ/ক্ষতি '+tk(p),p<0?'bad':''));
+  const r=el('div','','row'),s=document.createElement('select');
+  s.setAttribute('aria-label','স্ট্যাটাস');
+  for(const k in c)s.append(new Option(k,k,false,k===o.status));
+  s.onchange=()=>put({...o,status:s.value});
+  const e=el('button','এডিট'),x=el('button','মুছুন');
+  e.onclick=()=>{edit=o;for(const i of f.elements)if(i.name)i.value=o[i.name];mode();f.scrollIntoView()};
+  x.onclick=()=>{if(x.dataset.sure)remove(o);else{x.dataset.sure=1;x.textContent='নিশ্চিত?';x.className='bad'}};
+  r.append(s,e,x);d.append(r);return d}));
+ if(!shown.length)$('list').append(el('p','কোনো অর্ডার নেই।'));
+}
+function chart(list){
+ const sel=$('month').value,day=d=>d.toLocaleDateString('en-CA'),now=new Date();
+ let a,b=now;
+ if(sel){const [y,m]=sel.split('-').map(Number);a=new Date(y,m-1,1,12);const end=new Date(y,m,0,12);if(end<now)b=end}
+ else a=new Date(now.getFullYear(),now.getMonth(),now.getDate()-29,12);
+ const keys=[];for(const d=new Date(a.getFullYear(),a.getMonth(),a.getDate(),12);day(d)<=day(b);d.setDate(d.getDate()+1))keys.push(day(d));
+ const inRange=list.filter(o=>keys.includes(day(new Date(o.at))));
+ const lines=[['মোট অর্ডার','var(--ink)',()=>true],['Delivered','var(--brand)',o=>o.status==='Delivered'],['Pending Return','var(--bad)',o=>o.status==='Pending Return']].map(([n,col,ok])=>({n,col,total:inRange.filter(ok).length,v:keys.map(k=>inRange.filter(o=>ok(o)&&day(new Date(o.at))===k).length)}));
+ const max=Math.max(1,...lines[0].v),x=i=>keys.length>1?30+i*300/(keys.length-1):180,y=v=>130-v*115/max;
+ let s='<svg viewBox="0 0 340 155" width="100%" role="img" aria-label="দিন অনুযায়ী অর্ডারের গ্রাফ" fill="var(--mute)" font-size="10"><path d="M30 15H330M30 130H330" stroke="var(--line)"/><text x="4" y="19">'+max+'</text><text x="4" y="133">0</text><text x="30" y="148">'+keys[0].slice(5)+'</text><text x="330" y="148" text-anchor="end">'+keys[keys.length-1].slice(5)+'</text>';
+ for(const l of lines){let p='M'+x(0)+' '+y(l.v[0]);for(let i=1;i<l.v.length;i++){const mid=(x(i-1)+x(i))/2;p+='C'+mid+' '+y(l.v[i-1])+' '+mid+' '+y(l.v[i])+' '+x(i)+' '+y(l.v[i])}
+  s+='<path d="'+p+'" fill="none" stroke="'+l.col+'" stroke-width="2"/><circle cx="'+x(l.v.length-1)+'" cy="'+y(l.v[l.v.length-1])+'" r="3" fill="'+l.col+'"/>'}
+ $('chart').innerHTML=s+'</svg>';
+ $('chart').append(...lines.map(l=>{const pct=inRange.length?Math.round(l.total*100/inRange.length):0,e=el('div','● '+l.n+': '+l.total+'টি ('+pct+'%)');e.style.color=l.col;return e}));
+ $('ratio').textContent=sel?'বাছাই করা মাস':'শেষ ৩০ দিন';
+}
+function mode(){$('ft').textContent=edit?'অর্ডার এডিট':'নতুন অর্ডার';$('cancel').hidden=!edit;preview()}
+function preview(){const o=Object.fromEntries(new FormData(f));$('preview').textContent='মোট দাম '+tk(sales(o))+', খরচ '+tk(cost(o))+', খরচের পর লাভ '+tk(sales(o)-cost(o))}
+const fail=()=>$('msg').textContent='সেভ হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।';
+function local(){try{localStorage.setItem('orders',JSON.stringify(orders))}catch(e){fail()}render()}
+async function put(o){
+ try{if(store){watch(month(o.at));await ref(o).set(o)}else{orders=[...orders.filter(x=>x.id!==o.id),o];local()}return true}catch(e){fail();return false}
+}
+async function remove(o){
+ try{if(store)await ref(o).delete();else{orders=orders.filter(x=>x.id!==o.id);local()}if(edit&&edit.id===o.id)$('cancel').click()}catch(e){fail()}
+}
+f.oninput=preview;$('q').oninput=render;$('month').onchange=render;
+const cell=v=>{let s=String(v??'');if(typeof v!=='number'&&/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+const phone=p=>/^[0-9+ -]+$/.test(p)?'"=""'+p+'"""':cell(p);
+function csv(){
+ const rows=summary.map(r=>r.map(cell).join(','));
+ rows.push('',['তারিখ','সময়','ধরন','নাম','মোবাইল','ঠিকানা','এলাকা','প্রোডাক্ট','পরিমাণ','বিক্রি','খরচ','স্ট্যাটাস','লাভ/ক্ষতি','নোট'].map(cell).join(','));
+ for(const o of [...view].sort((a,b)=>a.at-b.at)){const d=new Date(o.at),when=[d.toLocaleDateString('en-CA'),d.toLocaleTimeString('en-US')].map(cell);
+  if(o.kind==='exp')rows.push([...when,cell(o.type),'','','','','','','',cell(o.amount),'',cell(-o.amount),cell(o.note)].join(','));
+  else rows.push([...when,cell('অর্ডার'),cell(o.name),phone(o.phone),cell(o.address),cell(o.area==='in'?'ঢাকার ভেতরে':'ঢাকার বাইরে'),cell(o.product),cell(o.qty),cell(sales(o)),cell(cost(o)),cell(o.status),cell(o.status==='Delivered'?sales(o)-cost(o):o.status==='Pending Return'?-loss(o):0),''].join(','))}
+ return '\ufeff'+rows.join('\r\n')}
+(async()=>{const dl={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=filename;a.click()}};if(!dl)return;
+ $('dl').hidden=false;
+ $('dl').onclick=async()=>{if($('save').disabled){$('dlmsg').textContent='ডাটা লোড হলে আবার চাপুন।';return}
+  try{await dl.save({filename:'profit-khata-'+($('month').value||'all')+'.csv',data:csv()});$('dlmsg').textContent=''}catch(e){$('dlmsg').textContent='ডাউনলোড হয়নি। আবার চেষ্টা করুন।'}}})();
+$('cancel').onclick=()=>{edit=null;f.reset();mode()};
+f.onsubmit=async e=>{e.preventDefault();
+ const o=Object.fromEntries(new FormData(f));
+ for(const k of ['qty','price','buy','ship','pack'])o[k]=Number(o[k])||0;
+ o.id=edit?edit.id:'o'+Date.now();o.at=edit?edit.at:Date.now();
+ $('save').disabled=true;
+ if(await put(o)){$('cancel').click();$('msg').textContent='সেভ হয়েছে।'}
+ $('save').disabled=false};
+$('xf').onsubmit=async e=>{e.preventDefault();
+ const o=Object.fromEntries(new FormData($('xf')));
+ o.amount=Number(o.amount);o.kind='exp';o.at=Date.now();o.id='x'+o.at;
+ $('xsave').disabled=true;
+ if(await put(o))$('xf').reset();
+ $('xsave').disabled=false};
+function ready(t){$('xsave').disabled=false;$('save').disabled=false;$('msg').textContent=t}
+// Firebase config এখানে বসান
+const firebaseConfig={apiKey:"",authDomain:"",projectId:"",appId:""};
+if(!firebaseConfig.apiKey){try{orders=JSON.parse(localStorage.getItem('orders'))||[]}catch(e){}ready('ডাটা শুধু এই ব্রাউজারে থাকবে।')}
+else if(!window.firebase){$('msg').textContent='Firebase লোড হয়নি। ইন্টারনেট দেখে আবার খুলুন।'}
+else{
+ firebase.initializeApp(firebaseConfig);
+ const auth=firebase.auth(),b=el('button','Google দিয়ে সাইন ইন','main');
+ document.querySelector('header').after(b);
+ b.onclick=()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>$('msg').textContent='সাইন ইন হয়নি: '+e.code);
+ let started=false;
+ auth.onAuthStateChanged(u=>{b.hidden=!!u;if(u&&!started){started=true;store=firebase.firestore();watchAll();setInterval(watchAll,3600000)}});
+ $('msg').textContent='উপরের বাটনে সাইন ইন করুন।';
+}
+render();preview();
+</script>
+</body>
+</html>
