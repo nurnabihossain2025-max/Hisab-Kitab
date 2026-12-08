@@ -194,7 +194,7 @@ $('xf').onsubmit=async e=>{e.preventDefault();
  $('xsave').disabled=false};
 function ready(t){$('xsave').disabled=false;$('save').disabled=false;$('msg').textContent=t}
 // Firebase config এখানে বসান
-const firebaseConfig={apiKey:"",authDomain:"",projectId:"",appId:""};
+const firebaseConfig={apiKey:"AIzaSyBE13GNblnJSGLmPBdwQBYPjBhjQI_lXTY",authDomain:"hisab-kitab-d83c1.firebaseapp.com",projectId:"hisab-kitab-d83c1",appId:"1:616323195259:web:9964e7fb3636f9ba429dde"};
 if(!firebaseConfig.apiKey){try{orders=JSON.parse(localStorage.getItem('orders'))||[]}catch(e){}ready('ডাটা শুধু এই ব্রাউজারে থাকবে।')}
 else if(!window.firebase){$('msg').textContent='Firebase লোড হয়নি। ইন্টারনেট দেখে আবার খুলুন।'}
 else{
